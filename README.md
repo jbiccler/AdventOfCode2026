@@ -13,8 +13,8 @@ This repo is based on this [AOC Rust template](https://github.com/fspoettel/adve
 
 | Day | Part 1 | Part 2 |
 | :---: | :---: | :---:  |
-| [Day 1](./src/bin/01.rs) | `25.5µs` | `25.5µs` |
-| [Day 2](./src/bin/02.rs) | `2.4µs` | `992.0ns` |
+| [Day 1](./src/bin/01.rs) | `25.6µs` | `25.6µs` |
+| [Day 2](./src/bin/02.rs) | `2.4µs` | `991.0ns` |
 
 **Total: 0.05ms**
 <!--- benchmarking table --->
