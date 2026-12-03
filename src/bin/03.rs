@@ -1,3 +1,4 @@
+use rayon::prelude::*;
 use std::fmt;
 advent_of_code::solution!(3);
 
@@ -119,21 +120,21 @@ fn find_rotated_squares(grid: &Grid<bool>, r: usize, c: usize) -> Option<usize> 
 pub fn part_one(input: &str) -> Option<u64> {
     let grid = parse(input)?;
     let trees = grid.get_trees_indices();
-    let mut counter = 0;
-    for (r, c) in trees {
-        counter += find_squares(&grid, r, c).unwrap_or(0);
-    }
-    Some(counter as u64)
+    let counter: u64 = trees
+        .into_par_iter()
+        .map(|(r, c)| find_squares(&grid, r, c).unwrap_or(0) as u64)
+        .sum();
+    Some(counter)
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
     let grid = parse(input)?;
     let trees = grid.get_trees_indices();
-    let mut counter = 0;
-    for (r, c) in trees {
-        counter += find_rotated_squares(&grid, r, c).unwrap_or(0);
-    }
-    Some(counter as u64)
+    let counter: u64 = trees
+        .into_par_iter()
+        .map(|(r, c)| find_rotated_squares(&grid, r, c).unwrap_or(0) as u64)
+        .sum();
+    Some(counter)
 }
 
 #[cfg(test)]
