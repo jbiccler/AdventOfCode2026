@@ -1,32 +1,16 @@
 advent_of_code::solution!(4);
 
 fn find_instruction(input: &[u8]) -> usize {
+    // Avoids allocation
     'outer: for len in 1..=input.len() {
-        let mut ins = input[0..len].to_vec();
-        // Iterator over repeating pattern length offset
-        for offset in (len..input.len()).step_by(len) {
-            // Iterator over the filled in chars in ins
-            for i in 0..ins.len() {
-                if offset + i >= input.len() {
-                    // Got to the end;
-                    break;
-                }
-                if input[offset + i] == b'?' {
-                    // Input is ? so doesn't matter
-                    continue;
-                }
-                if ins[i] == b'?' {
-                    // Input has real character at the offset position and instuction still has a ?
-                    // Fill in the blank
-                    ins[i] = input[i + offset];
-                } else if ins[i] != input[i + offset] {
-                    // Invalid, we can continue to the next possible length
-                    continue 'outer;
-                }
+        for i in 0..len {
+            let mut iter = input.iter().skip(i).step_by(len).filter(|&&b| b != b'?');
+            if !iter.next().is_none_or(|&b| iter.all(|&b2| b2 == b)) {
+                continue 'outer;
             }
         }
         // If we never hit the continue statement for the valid case, we have found the answer
-        return ins.len();
+        return len;
     }
     unreachable!("Invalid input")
 }
