@@ -13,14 +13,14 @@ This repo is based on this [AOC Rust template](https://github.com/fspoettel/adve
 
 | Day | Part 1 | Part 2 |
 | :---: | :---: | :---:  |
-| [Day 1](./src/bin/01.rs) | `25.6µs` | `25.6µs` |
-| [Day 2](./src/bin/02.rs) | `2.4µs` | `991.0ns` |
-| [Day 3](./src/bin/03.rs) | `133.1µs` | `415.0µs` |
-| [Day 4](./src/bin/04.rs) | `179.6µs` | `147.9µs` |
-| [Day 5](./src/bin/05.rs) | `11.4µs` | `1.1ms` |
-| [Day 6](./src/bin/06.rs) | `304.5µs` | `1.0ms` |
-| [Day 7](./src/bin/07.rs) | `121.9µs` | `673.4µs` |
-| [Day 8](./src/bin/08.rs) | `448.0ns` | `1.1µs` |
+| [Day 1](./src/bin/01.rs) | `24.4µs` | `24.4µs` |
+| [Day 2](./src/bin/02.rs) | `2.4µs` | `810.0ns` |
+| [Day 3](./src/bin/03.rs) | `138.3µs` | `423.5µs` |
+| [Day 4](./src/bin/04.rs) | `122.3µs` | `82.1µs` |
+| [Day 5](./src/bin/05.rs) | `8.4µs` | `873.2µs` |
+| [Day 6](./src/bin/06.rs) | `286.9µs` | `921.7µs` |
+| [Day 7](./src/bin/07.rs) | `111.8µs` | `668.3µs` |
+| [Day 8](./src/bin/08.rs) | `299.0ns` | `924.0ns` |
 
-**Total: 4.14ms**
+**Total: 3.69ms**
 <!--- benchmarking table --->
