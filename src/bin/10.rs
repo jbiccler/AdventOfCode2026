@@ -1,9 +1,12 @@
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 
-use rustc_hash::{FxHashMap, FxHashSet};
+use rayon::prelude::*;
+use rustc_hash::FxHashSet;
 
 advent_of_code::solution!(10);
+
+const MAX_ROBOTS: usize = 24;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Hash)]
 struct Point {
@@ -14,12 +17,13 @@ struct Point {
 struct Region {
     // next_tile[id][direction] gives the id of the next tile
     // if the move is impossible, then just returns id again i.e. no move
-    pub next_tile: Vec<[usize; 4]>,
+    pub next_tile: Vec<[u16; 4]>,
     // Vec of start IDs
-    pub starts: Vec<usize>,
+    pub starts: Vec<u16>,
     // Vec[id] is true if shelter
     pub is_shelter: Vec<bool>,
-    pub dist_to_shelter: Vec<usize>,
+    pub dist_to_shelter: Vec<u16>,
+    pub nrobots: usize,
 }
 
 impl Region {
@@ -38,10 +42,8 @@ impl Region {
             .sum();
 
         // Maps to convert Points to ids and vice versa
-        let mut coord_to_id: FxHashMap<Point, usize> =
-            FxHashMap::with_capacity_and_hasher(2usize.pow(13), Default::default());
-        let mut id_to_coord: FxHashMap<usize, Point> =
-            FxHashMap::with_capacity_and_hasher(2usize.pow(13), Default::default());
+        let mut coord_to_id = vec![u16::MAX; nrows * ncols];
+        let mut id_to_coord = Vec::with_capacity(num_tiles);
         // Start positions of the robots and shelter locations
         let mut starts = Vec::with_capacity(24);
         let mut is_shelter = vec![false; num_tiles];
@@ -50,101 +52,106 @@ impl Region {
                 let cell = grid[r][c];
                 if cell != b'#' {
                     let id = id_to_coord.len();
-                    coord_to_id.insert(Point { r, c }, id);
-                    id_to_coord.insert(id, Point { r, c });
+                    coord_to_id[r * ncols + c] = id as u16;
+                    id_to_coord.push(Point { r, c });
                     is_shelter[id] = cell == b'S';
                     if cell == b'@' {
-                        starts.push(id);
+                        starts.push(id as u16);
                     }
                 }
             }
         }
         // Precompute the 4-directional movements
-        let mut next_tile: Vec<[usize; 4]> = vec![[0; 4]; num_tiles];
+        let mut next_tile: Vec<[u16; 4]> = vec![[0; 4]; num_tiles];
         let dirs: [(isize, isize); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
-        for (id, coord) in id_to_coord.iter() {
+        for (id, &coord) in id_to_coord.iter().enumerate() {
             for (d_idx, (dr, dc)) in dirs.iter().enumerate() {
                 let nr = coord.r.wrapping_add_signed(*dr);
                 let nc = coord.c.wrapping_add_signed(*dc);
-                let np = Point { r: nr, c: nc };
                 if nr < nrows
                     && nc < ncols
-                    && let Some(ni) = coord_to_id.get(&np)
+                    && let ni = coord_to_id[nr * ncols + nc]
+                    && ni < u16::MAX
                 {
-                    next_tile[*id][d_idx] = *ni;
+                    next_tile[id][d_idx] = ni;
                 } else {
                     // Invalid move, robot stays on same index
-                    next_tile[*id][d_idx] = *id;
+                    next_tile[id][d_idx] = id as u16;
                 }
             }
         }
         // Distances from each valid square to shelter, BFS
         // Overkill for part 1
-        let mut dist_to_shelter = vec![usize::MAX; num_tiles];
+        let mut dist_to_shelter = vec![u16::MAX; num_tiles];
         let mut queue = VecDeque::with_capacity(2usize.pow(15));
         for (id, &shelter) in is_shelter.iter().enumerate() {
             if shelter {
                 dist_to_shelter[id] = 0;
-                queue.push_back(id);
+                queue.push_back(id as u16);
             }
         }
         while let Some(curr) = queue.pop_front() {
-            let d = dist_to_shelter[curr];
-            for &nxt in next_tile[curr].iter() {
-                if dist_to_shelter[nxt] == usize::MAX && nxt != curr {
-                    dist_to_shelter[nxt] = d + 1;
+            let curr_usize = curr as usize;
+            let d = dist_to_shelter[curr_usize];
+            for &nxt in next_tile[curr_usize].iter() {
+                let nxt_usize = nxt as usize;
+                if dist_to_shelter[nxt_usize] == u16::MAX && nxt != curr {
+                    dist_to_shelter[nxt_usize] = d + 1;
                     queue.push_back(nxt);
                 }
             }
         }
+        let nrobots = starts.len();
         Self {
             next_tile,
             starts,
             is_shelter,
             dist_to_shelter,
+            nrobots,
         }
     }
-    fn heuristic(&self, state: &[usize], steps_so_far: usize) -> usize {
+    fn heuristic(&self, state: &[u16], steps_so_far: usize) -> usize {
         // The group needs at least as many moves to go as the robot that is the farthest away
         state
             .iter()
-            .map(|id| self.dist_to_shelter[*id])
+            .map(|id| self.dist_to_shelter[*id as usize])
             .max()
-            .unwrap()
+            .unwrap() as usize
             + steps_so_far
     }
 
     fn broadcast(&self) -> Option<usize> {
-        let mut heap = BinaryHeap::with_capacity(2usize.pow(16));
-        let mut visited = FxHashSet::with_capacity_and_hasher(2usize.pow(16), Default::default());
-        let mut starts = self.starts.clone();
+        let n = self.nrobots;
+        let mut starts = [0u16; MAX_ROBOTS];
+        starts[..self.starts.len()].copy_from_slice(&self.starts);
         // Need to make the state unique
         // i.e. robots on ids 1,2 or 2,1 are equivalent
-        starts.sort_unstable();
-        let mut len = 0;
+        starts[..n].sort_unstable();
 
-        let h0 = self.heuristic(&starts, 0);
+        let mut heap = BinaryHeap::with_capacity(1 << 16);
+        let mut visited = FxHashSet::with_capacity_and_hasher(1 << 16, Default::default());
+
+        let h0 = self.heuristic(&starts[..n], 0);
         // heuristic, steps, state
-        heap.push(Reverse((h0, 0usize, starts.clone())));
+        heap.push(Reverse((h0, 0usize, starts)));
         visited.insert(starts);
         while let Some(Reverse((_h, steps, state))) = heap.pop() {
             // Goal / stop condition
-            if state.iter().all(|&id| self.is_shelter[id]) {
+            if state[..n].iter().all(|&id| self.is_shelter[id as usize]) {
                 return Some(steps);
             }
             // Broadcast the directions
             for dir in 0..4 {
-                let mut next_state: Vec<usize> =
-                    state.iter().map(|&id| self.next_tile[id][dir]).collect();
+                let mut next_state = state; // copy
+                for i in 0..n {
+                    next_state[i] = self.next_tile[state[i] as usize][dir];
+                }
                 // Make unique
-                next_state.sort_unstable();
-                if visited.insert(next_state.clone()) {
+                next_state[..n].sort_unstable();
+                if visited.insert(next_state) {
                     let next_steps = steps + 1;
-                    let h = self.heuristic(&next_state, next_steps);
-                    heap.push(Reverse((h, next_steps, next_state.clone())));
-                    if heap.len() > len {
-                        len = heap.len();
-                    }
+                    let h = self.heuristic(&next_state[..n], next_steps);
+                    heap.push(Reverse((h, next_steps, next_state)));
                 }
             }
         }
@@ -159,18 +166,19 @@ pub fn part_one(input: &str) -> Option<usize> {
         total *= region
             .starts
             .iter()
-            .map(|&id| region.dist_to_shelter[id])
+            .map(|&id| region.dist_to_shelter[id as usize] as usize)
             .sum::<usize>();
     }
     Some(total)
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
-    let mut total = 1;
-    for paragraph in input.split("\n\n") {
-        let region = Region::from_str(paragraph);
-        total *= region.broadcast()?;
-    }
+    let paragraphs: Vec<&str> = input.split("\n\n").collect();
+    let mins: Vec<Option<usize>> = paragraphs
+        .par_iter()
+        .map(|p| Region::from_str(p).broadcast())
+        .collect();
+    let total = mins.into_iter().try_fold(1usize, |acc, x| Some(acc * x?))?;
     Some(total)
 }
 
