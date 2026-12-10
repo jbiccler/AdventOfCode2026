@@ -39,9 +39,9 @@ impl Region {
 
         // Maps to convert Points to ids and vice versa
         let mut coord_to_id: FxHashMap<Point, usize> =
-            FxHashMap::with_capacity_and_hasher(1024, Default::default());
+            FxHashMap::with_capacity_and_hasher(2usize.pow(13), Default::default());
         let mut id_to_coord: FxHashMap<usize, Point> =
-            FxHashMap::with_capacity_and_hasher(1024, Default::default());
+            FxHashMap::with_capacity_and_hasher(2usize.pow(13), Default::default());
         // Start positions of the robots and shelter locations
         let mut starts = Vec::with_capacity(24);
         let mut is_shelter = vec![false; num_tiles];
@@ -81,7 +81,7 @@ impl Region {
         // Distances from each valid square to shelter, BFS
         // Overkill for part 1
         let mut dist_to_shelter = vec![usize::MAX; num_tiles];
-        let mut queue = VecDeque::new();
+        let mut queue = VecDeque::with_capacity(2usize.pow(15));
         for (id, &shelter) in is_shelter.iter().enumerate() {
             if shelter {
                 dist_to_shelter[id] = 0;
@@ -115,12 +115,13 @@ impl Region {
     }
 
     fn broadcast(&self) -> Option<usize> {
-        let mut heap = BinaryHeap::new();
-        let mut visited = FxHashSet::with_capacity_and_hasher(1024, Default::default());
+        let mut heap = BinaryHeap::with_capacity(2usize.pow(16));
+        let mut visited = FxHashSet::with_capacity_and_hasher(2usize.pow(16), Default::default());
         let mut starts = self.starts.clone();
         // Need to make the state unique
         // i.e. robots on ids 1,2 or 2,1 are equivalent
         starts.sort_unstable();
+        let mut len = 0;
 
         let h0 = self.heuristic(&starts, 0);
         // heuristic, steps, state
@@ -141,6 +142,9 @@ impl Region {
                     let next_steps = steps + 1;
                     let h = self.heuristic(&next_state, next_steps);
                     heap.push(Reverse((h, next_steps, next_state.clone())));
+                    if heap.len() > len {
+                        len = heap.len();
+                    }
                 }
             }
         }
